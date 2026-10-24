@@ -1,109 +1,309 @@
-(()=>{
-const canvas=document.querySelector('#game'),ctx=canvas.getContext('2d'),W=canvas.width,H=canvas.height;
-const background=new Image();background.src='office-background.png';
-ctx.imageSmoothingEnabled=false;
-const ui={clock:document.querySelector('#clock'),papers:document.querySelector('#papers'),printer:document.querySelector('#printerState'),boss:document.querySelector('#bossState'),toast:document.querySelector('#toast'),intro:document.querySelector('#intro')};
-const keys=new Set();let started=false,won=false,elapsed=0,last=0,toastTimer=0,glitch=0,selectedRole=null,captureActive=false,captureTimer=0,slacking=0,nextSlack=10;
-const player={x:470,y:300,r:12,speed:155,face:1};
-const desk=[{x:38,y:128,w:245,h:112},{x:352,y:80,w:78,h:137},{x:493,y:134,w:173,h:107},{x:78,y:281,w:337,h:126},{x:561,y:271,w:211,h:190},{x:53,y:468,w:391,h:70},{x:869,y:246,w:63,h:182},{x:268,y:511,w:487,h:35}];
-const papers=[{x:300,y:250,got:false},{x:450,y:430,got:false},{x:800,y:490,got:false}];
-const printer={x:408,y:119,w:56,h:42,state:0,progress:0}; // 0待命 1打印 2卡纸 3完成
-const clockin={x:897,y:114};
-const bosses=[{x:300,y:260,r:14,route:0,alert:false,speed:22},{x:820,y:250,r:14,route:0,alert:false,speed:19}];const routes=[[{x:300,y:260},{x:490,y:260},{x:490,y:445},{x:300,y:445}],[{x:790,y:245},{x:850,y:245},{x:850,y:445},{x:790,y:445}]];
-const obstacles=[...desk.map(d=>({x:d.x,y:d.y,w:d.w,h:d.h})),{x:35,y:35,w:890,h:18},{x:35,y:35,w:18,h:530},{x:35,y:547,w:890,h:18},{x:907,y:35,w:18,h:530}];
-function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h)}
-function poly(points,c){ctx.fillStyle=c;ctx.beginPath();ctx.moveTo(...points[0]);for(let i=1;i<points.length;i++)ctx.lineTo(...points[i]);ctx.closePath();ctx.fill()}
-function text(t,x,y,size=14,c='#26363b',align='center'){ctx.fillStyle=c;ctx.font=`900 ${size}px monospace`;ctx.textAlign=align;ctx.fillText(t,x,y)}
-function drawFloor(){
- if(background.complete&&background.naturalWidth){ctx.drawImage(background,0,-20,W,640)}else{rect(0,0,W,H,'#18232e')}
-}
-function drawDesk(d,i){
- // chunky pixel-art cubicle workstation with bright cold highlights
- const top=i%2?'#788894':'#87929a',side='#394650',front='#4b5963';rect(d.x+6,d.y+11,d.w,d.h,'#0c131b');
- // partition walls
- rect(d.x-5,d.y-11,7,d.h+13,'#46535d');rect(d.x-5,d.y-11,d.w+13,7,'#53616b');rect(d.x-2,d.y-8,2,d.h+8,'#a7b5b8');rect(d.x+2,d.y-8,d.w+5,2,'#a7b5b8');
- poly([[d.x,d.y+3],[d.x+10,d.y-4],[d.x+d.w+5,d.y-1],[d.x+d.w,d.y+10]],top);poly([[d.x,d.y+10],[d.x+d.w,d.y+10],[d.x+d.w,d.y+d.h],[d.x,d.y+d.h]],front);rect(d.x+5,d.y+d.h-2,d.w-10,3,side);
- // drawers
- for(const x of [d.x+8,d.x+d.w-28]){rect(x,d.y+25,22,35,'#35414b');rect(x+2,d.y+27,18,14,'#53616a');rect(x+2,d.y+44,18,14,'#46535c');rect(x+9,d.y+33,5,2,'#c0c7c3');rect(x+9,d.y+50,5,2,'#c0c7c3')}
- // monitor, keyboard, scattered paper
- rect(d.x+35,d.y+9,48,31,'#202a32');poly([[d.x+35,d.y+9],[d.x+41,d.y+4],[d.x+88,d.y+4],[d.x+83,d.y+10]],'#89969a');rect(d.x+39,d.y+13,40,22,'#152a3b');rect(d.x+43,d.y+16,17,2,'#85b4c5');rect(d.x+43,d.y+21,27,2,'#537484');rect(d.x+56,d.y+40,7,5,'#29343c');rect(d.x+50,d.y+45,20,3,'#4b5860');
- rect(d.x+92,d.y+21,30,17,'#8d948e');for(let k=0;k<4;k++)rect(d.x+95+k*6,d.y+24,3,2,'#343f45');rect(d.x+92,d.y+40,30,2,'#404b50');
- // paper clutter / yellow focal note
- poly([[d.x+15,d.y+48],[d.x+35,d.y+46],[d.x+37,d.y+62],[d.x+17,d.y+64]],'#d3d0c2');rect(d.x+20,d.y+52,11,1,'#777d7c');
- if(i===0||i===4){poly([[d.x+d.w-50,d.y+43],[d.x+d.w-28,d.y+40],[d.x+d.w-25,d.y+60],[d.x+d.w-47,d.y+63]],'#f5d64e');rect(d.x+d.w-44,d.y+49,11,2,'#655d35')}
-}
-function drawPrinter(){const p=printer;rect(p.x-2,p.y+8,p.w+8,p.h,'#64777c');poly([[p.x,p.y+8],[p.x+8,p.y],[p.x+p.w+4,p.y+2],[p.x+p.w,p.y+10]],'#f4f5ef');rect(p.x+6,p.y+16,40,18,'#7e9195');rect(p.x+10,p.y+20,32,7,p.state===2?'#ed5656':'#26363b');rect(p.x+42,p.y+12,5,5,p.state===2?'#ff4141':'#a9efff');if(p.state===2||p.state===3){poly([[p.x+12,p.y+33],[p.x+45,p.y+33],[p.x+50,p.y+60],[p.x+15,p.y+60]],'#fffdec');for(let i=0;i<4;i++)rect(p.x+20,p.y+39+i*4,20,1,'#8a9694')}text(p.state===2?'卡纸!':p.state===3?'完成':'打印机',p.x+27,p.y-7,12,p.state===2?'#cf3434':'#34474c')}
-function drawPaper(p,i){if(p.got)return;ctx.save();ctx.translate(p.x,p.y);ctx.rotate((i-1)*.12);poly([[-9,-13],[8,-13],[11,10],[-11,12]],'#fff16a');poly([[-9,-13],[8,-13],[5,-8],[-9,-7]],'#fff9bd');rect(-5,0,11,2,'#9c9655');rect(-5,5,9,2,'#9c9655');ctx.restore();text('!',p.x,p.y-17,14,'#c4a900')}
-function drawClockin(){const pulse=.72+.28*Math.sin(performance.now()/180);ctx.globalAlpha=pulse;text('出口 / EXIT',clockin.x,clockin.y-35,13,'#fff06a');poly([[clockin.x,clockin.y-29],[clockin.x-8,clockin.y-20],[clockin.x-3,clockin.y-20],[clockin.x-3,clockin.y-12],[clockin.x+3,clockin.y-12],[clockin.x+3,clockin.y-20],[clockin.x+8,clockin.y-20]],'#fff06a');ctx.globalAlpha=1;ctx.strokeStyle='#fff06a';ctx.lineWidth=2;ctx.beginPath();ctx.arc(clockin.x,clockin.y,23,0,Math.PI*2);ctx.stroke();rect(clockin.x-13,clockin.y-20,26,40,'#52656b');rect(clockin.x-9,clockin.y-15,18,12,'#b8f5ef');text('打卡',clockin.x,clockin.y+3,8,'#1b3439');rect(clockin.x-6,clockin.y+9,12,3,'#e5e8df')}
-function drawPerson(o,isBoss=false){
- const x=Math.round(o.x),y=Math.round(o.y),bob=(keys.size&&!isBoss&&slacking<=0)?Math.floor(elapsed*9)%2:0,female=!isBoss&&selectedRole==='female';
- // small blocky low-poly office worker, rendered as a top-down game sprite
- rect(x-12,y+16,25,5,'#05090dbb');
- // legs and shoes
- rect(x-8,y+7+bob,6,12,'#202631');rect(x+2,y+7-bob,6,12,'#252b36');rect(x-9,y+17+bob,8,4,'#10141b');rect(x+1,y+17-bob,9,4,'#11151c');
- // shirt torso, shoulders and tie
- if(female){rect(x+5,y-18,6,12,'#49352c');rect(x+8,y-10,5,6,'#49352c')}
- poly([[x-10,y-7],[x-6,y-12],[x+6,y-12],[x+11,y-6],[x+8,y+9],[x-8,y+9]],isBoss?'#263545':female?'#aebbb9':'#b8c2c3');
- poly([[x-9,y-7],[x-5,y-11],[x-2,y-7],[x-6,y-2]],isBoss?'#445363':'#e0e3dc');poly([[x+2,y-7],[x+6,y-11],[x+10,y-7],[x+6,y-2]],isBoss?'#445363':'#e0e3dc');
- if(isBoss){poly([[x-3,y-7],[x,y-5],[x+3,y-7],[x+2,y+6],[x,y+9],[x-2,y+6]],'#8a292e');rect(x+5,y-1,3,4,'#d9b65a')}
- else if(female){poly([[x-7,y-7],[x-3,y-10],[x,y-5],[x+4,y-10],[x+9,y-7],[x+6,y-2],[x,y+1]],'#dfe3dc');rect(x+5,y-1,4,6,'#d5ccae');rect(x+6,y,2,2,'#76a9bd')}
- else {poly([[x-2,y-7],[x,y-5],[x+2,y-7],[x+2,y+5],[x,y+8],[x-2,y+5]],'#252a32');rect(x+5,y-1,4,6,'#d5ccae');rect(x+6,y,2,2,'#76a9bd')}
- // blocky head, ears, hair cap; facing follows movement direction
- rect(x-7,y-23,14,13,'#d99a70');rect(x-9,y-20,3,6,'#c98565');rect(x+6,y-20,3,6,'#c98565');
- poly([[x-8,y-19],[x-8,y-26],[x-3,y-30],[x+4,y-29],[x+8,y-24],[x+7,y-18],[x+3,y-22],[x-1,y-20],[x-4,y-22]],isBoss?'#40352e':female?'#49352c':'#553b2d');
- if(!isBoss){rect(x-4,y-17,2,2,'#20242a');rect(x+3,y-17,2,2,'#20242a');rect(x-4,y-20,3,1,'#392c28');rect(x+2,y-20,3,1,'#392c28')}
- else {rect(x-3,y-17,2,2,'#201e1c');rect(x+3,y-17,2,2,'#201e1c')}
- if(isBoss&&o.alert){text('!',x,y-34,20,'#ff4545');ctx.strokeStyle='#fa453f99';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y-7,25,0,Math.PI*2);ctx.stroke()}
-}
-function drawBoss(o,index){const x=Math.round(o.x),y=Math.round(o.y),hair=index?'#302923':'#39302b';rect(x-11,y+12,23,4,'#05090dbb');rect(x-7,y+3,5,10,'#252830');rect(x+2,y+3,5,10,'#252830');rect(x-9,y+11,8,4,'#11151b');rect(x+1,y+11,9,4,'#11151b');poly([[x-11,y-6],[x-7,y-11],[x+7,y-11],[x+11,y-6],[x+8,y+6],[x-8,y+6]],'#262a30');poly([[x-7,y-8],[x-3,y-10],[x,y-5],[x+3,y-10],[x+7,y-8],[x+5,y-3],[x,y],[x-5,y-3]],'#e8e0cf');poly([[x-2,y-7],[x,y-5],[x+2,y-7],[x+2,y+4],[x,y+6],[x-2,y+4]],'#aa2f32');rect(x-6,y-22,12,11,'#d99970');rect(x-8,y-19,2,5,'#c98565');rect(x+6,y-19,2,5,'#c98565');poly([[x-7,y-20],[x-7,y-27],[x-3,y-31],[x+4,y-30],[x+8,y-25],[x+7,y-18],[x+3,y-21],[x-2,y-20]],hair);rect(x-4,y-18,3,2,'#201e1c');rect(x+2,y-18,3,2,'#201e1c');poly([[x-5,y-21],[x-1,y-22],[x-1,y-20],[x-5,y-19]],'#30251f');poly([[x+1,y-22],[x+5,y-21],[x+5,y-19],[x+1,y-20]],'#30251f');if(index===1){rect(x-7,y-16,14,2,'#bfc5c3');rect(x-1,y-17,2,4,'#bfc5c3')}if(o.alert){text('!',x,y-35,20,'#ff4545');ctx.strokeStyle='#fa453f99';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y-6,25,0,Math.PI*2);ctx.stroke()}}
-function draw(){ctx.clearRect(0,0,W,H);drawFloor();papers.forEach(drawPaper);drawPrinter();drawClockin();
- bosses.forEach(drawBoss);drawPerson(player,false);if(slacking>0){rect(player.x+11,player.y-19,12,17,'#10151b');rect(player.x+13,player.y-16,8,10,'#92daf0');rect(player.x+15,player.y-13,4,2,'#e9f6c4');rect(player.x+14,player.y-1,6,2,'#b5b8aa');text('摸鱼中…',player.x,player.y-39,12,'#fff06a');text(slacking.toFixed(1)+'s',player.x,player.y-28,8,'#f5f0df')}
- // image grain and scanline texture, like the reference
- for(let i=0;i<900;i++){const x=(i*97+Math.floor(elapsed*13))%W,y=(i*193+Math.floor(elapsed*7))%H;rect(x,y,1,1,i%3===0?'#e4f6ff18':'#02070b22')}
- for(let y=0;y<H;y+=4)rect(0,y,W,1,'#02060b16');
- const vignette=ctx.createRadialGradient(W/2,H/2,140,W/2,H/2,540);vignette.addColorStop(0,'#00000000');vignette.addColorStop(1,'#03070bcc');ctx.fillStyle=vignette;ctx.fillRect(0,0,W,H);
- if(glitch>0){ctx.fillStyle=`rgba(130,35,55,${glitch*.12})`;ctx.fillRect(0,0,W,H);for(let i=0;i<4;i++){const yy=Math.random()*H;rect(Math.random()*20,yy,W,2,'#fff8')}}
-}
-function triggerCapture(){if(captureActive)return;captureActive=true;captureTimer=1.05;started=false;keys.clear();glitch=1;toast('掉线！主管抓到你了，返回周八起点。')}
-function toast(s){ui.toast.textContent=s;ui.toast.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>ui.toast.classList.remove('show'),1500)}
-function near(a,b,r=30){return Math.hypot(a.x-b.x,a.y-b.y)<r}
-function reset(){slacking=0;nextSlack=10;player.x=470;player.y=300;bosses[0].x=300;bosses[0].y=260;bosses[0].route=0;bosses[0].alert=false;bosses[1].x=820;bosses[1].y=250;bosses[1].route=0;bosses[1].alert=false;elapsed=0;won=false;updateUI();toast('周八循环重置。已完成的工作还在。')}
-function restartAll(){papers.forEach(p=>p.got=false);printer.state=0;printer.progress=0;reset()}
-function updateUI(){ui.papers.textContent=`${papers.filter(p=>p.got).length} / 3`;ui.printer.textContent=['待命','打印中','卡纸','完成'][printer.state];ui.boss.textContent=bosses.some(b=>b.alert)?'主管警觉！':'双人巡逻中';ui.clock.textContent=elapsed<15?'17:00':elapsed<30?'23:59':elapsed<45?'03:00':'07:59'}
-function interact(){if(won)return;if(slacking>0){toast('强制摸鱼中，暂时不能操作。');return}let did=false;for(const p of papers)if(!p.got&&near(player,p,27)){p.got=true;toast('文件到手。主管最好没看见。');did=true;break}if(!did&&near(player,printer,48)){if(printer.state===0){if(papers.every(p=>p.got)){printer.state=1;printer.progress=0;toast('打印开始……声音有点大。')}else toast(`还差 ${3-papers.filter(p=>p.got).length} 份文件。`);did=true}else if(printer.state===2){printer.state=1;printer.progress=.55;toast('卡纸清除了！');did=true}}if(!did&&near(player,clockin,40)){if(printer.state===3){won=true;toast('08:00 下班打卡成功！周九见。');ui.intro.style.display='grid';document.querySelectorAll('.menu-screen').forEach(screen=>screen.hidden=true);document.querySelector('#win-screen').hidden=false;}else toast('打印还没完成，主管还在巡逻。');}}
-function circleRect(x,y,r,b){const cx=Math.max(b.x,Math.min(x,b.x+b.w)),cy=Math.max(b.y,Math.min(y,b.y+b.h));return (x-cx)**2+(y-cy)**2<r*r}
-function step(dt){if(!started||won)return;elapsed+=dt;glitch=Math.max(0,glitch-dt*2);if(elapsed>60){reset();return}
- if(slacking>0)slacking=Math.max(0,slacking-dt);if(slacking<=0&&elapsed>=nextSlack){slacking=2;nextSlack+=10;keys.clear();toast('摸鱼时间到！刷两秒手机，再继续搬砖。')}
- let dx=0,dy=0;if(slacking<=0){if(keys.has('ArrowUp')||keys.has('w'))dy=1;if(keys.has('ArrowDown')||keys.has('s'))dy=-1;if(keys.has('ArrowLeft')||keys.has('a'))dx=1;if(keys.has('ArrowRight')||keys.has('d'))dx=-1}if(dx&&dy){dx*=.707;dy*=.707}
- let nx=player.x+dx*player.speed*dt,ny=player.y+dy*player.speed*dt;const can=(x,y)=>!obstacles.some(b=>circleRect(x,y,player.r,b));if(can(nx,player.y))player.x=nx;if(can(player.x,ny))player.y=ny;
- // printer progresses and jams once
- if(printer.state===1){printer.progress+=dt/5;if(printer.progress>=.5&&printer.progress<.53){printer.state=2;glitch=.7;toast('打印机卡纸了！靠近按空格维修');}else if(printer.progress>=1){printer.state=3;toast('文件打印完成！去打卡机！')}}
- // two supervisors follow separate slow patrol loops; they never chase the player
- for(let i=0;i<bosses.length;i++){const boss=bosses[i],route=routes[i],target=route[boss.route],dd=Math.hypot(target.x-boss.x,target.y-boss.y);if(dd<9)boss.route=(boss.route+1)%route.length;else if(dd>0){boss.x+=(target.x-boss.x)/dd*boss.speed*dt;boss.y+=(target.y-boss.y)/dd*boss.speed*dt}const close=Math.hypot(player.x-boss.x,player.y-boss.y);boss.alert=close<72;if(close<20){triggerCapture();break}}
- updateUI();draw()}
-function loop(t){if(!last)last=t;const dt=Math.min((t-last)/1000,.04);last=t;if(captureActive){captureTimer-=dt;if(captureTimer<=0){captureActive=false;reset();ui.intro.style.display='grid';document.querySelector('#home-screen').hidden=false;document.querySelector('#select-screen').hidden=true;document.querySelector('#win-screen').hidden=true;document.querySelector('#captureNotice').hidden=false}}step(dt);if(!started)draw();requestAnimationFrame(loop)}
-window.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();if(e.key===' ')interact();if(e.key.toLowerCase()==='r'&&started)restartAll();keys.add(e.key)});window.addEventListener('keyup',e=>keys.delete(e.key));
-document.querySelectorAll('.role-choice').forEach(btn=>btn.addEventListener('click',()=>{
- selectedRole=btn.dataset.role;
- document.querySelectorAll('.role-choice').forEach(item=>item.classList.toggle('selected',item===btn));
- const start=document.querySelector('#start');start.disabled=false;start.textContent=`开始值班 · ${selectedRole==='female'?'小林':'小周'}`;
-}));
-document.querySelector('#play-button').onclick=()=>{document.querySelector('#home-screen').hidden=true;document.querySelector('#select-screen').hidden=false};
-document.querySelector('#back-home').onclick=()=>{document.querySelector('#select-screen').hidden=true;document.querySelector('#home-screen').hidden=false};
-document.querySelector('#start').onclick=()=>{
- if(!selectedRole)return;
- if(won)restartAll();
- started=true;won=false;ui.intro.style.display='none';last=0;toast(`员工${selectedRole==='female'?'小林':'小周'}开始值班！`)
-};
-document.querySelector('#play-again').onclick=()=>{started=false;won=true;selectedRole=null;document.querySelectorAll('.role-choice').forEach(item=>item.classList.remove('selected'));document.querySelector('#start').disabled=true;document.querySelector('#start').textContent='开始值班';document.querySelector('#win-screen').hidden=true;document.querySelector('#select-screen').hidden=false;ui.intro.style.display='grid'};
-draw();requestAnimationFrame(loop);
+(() => {
+  'use strict';
+  const { Game, WORLD, CONFIG, rayEnd, clockLabel } = OfficeGame;
+  const game = new Game();
+  const $ = id => document.getElementById(id);
+  const canvas = $('game'), ctx = canvas.getContext('2d');
+  const keys = new Set(), reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let selectedRole = null, screen = 'home', previousPhase = 'menu', lastTime = 0, visualTime = 0;
+  let toastUntil = 0, toastText = '', muted = false, audioContext = null;
+  try { muted = localStorage.getItem('week-eight-muted') === 'true'; } catch (_) { /* Storage can be unavailable on file URLs. */ }
+  ctx.imageSmoothingEnabled = false;
+
+  function rect(x, y, w, h, color, context = ctx) {
+    context.fillStyle = color; context.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  }
+  function poly(points, color, context = ctx) {
+    context.fillStyle = color; context.beginPath(); context.moveTo(...points[0]);
+    points.slice(1).forEach(point => context.lineTo(...point)); context.closePath(); context.fill();
+  }
+  function text(value, x, y, size = 12, color = '#e6e0cc', align = 'center', context = ctx) {
+    context.fillStyle = color; context.font = `700 ${size}px system-ui, sans-serif`;
+    context.textAlign = align; context.fillText(value, Math.round(x), Math.round(y));
+  }
+  function glow(x, y, radius, color, context = ctx) {
+    const gradient = context.createRadialGradient(x, y, 0, x, y, radius);
+    gradient.addColorStop(0, color); gradient.addColorStop(1, '#00000000');
+    context.fillStyle = gradient; context.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+  }
+
+  // The original scene is kept at its 3:2 aspect ratio. All collision boxes
+  // use the same coordinate system, even while the image is loading.
+  const background = new Image();
+  let backgroundReady = false, backgroundFailed = false;
+  background.onload = () => { backgroundReady = true; draw(); };
+  background.onerror = () => { backgroundFailed = true; draw(); };
+  background.src = 'assets/office-background.png';
+
+  function drawBackground() {
+    if (backgroundReady) { ctx.drawImage(background, 0, 0, WORLD.width, WORLD.height); return; }
+    rect(0, 0, WORLD.width, WORLD.height, '#172a32');
+    for (const d of [...WORLD.desks, WORLD.printer.rect, WORLD.exit.rect]) {
+      rect(d.x, d.y, d.w, d.h, '#384a50');
+      rect(d.x, d.y, d.w, 3, '#738279');
+    }
+    text(backgroundFailed ? '场景图片未加载，请检查 assets 文件夹' : '正在打开办公室…', 480, 70, 14);
+  }
+
+  function marker(label, x, y, color) {
+    ctx.font = '700 10px system-ui, sans-serif';
+    const width = ctx.measureText(label).width + 15;
+    rect(x - width / 2, y - 12, width, 19, '#102129e6');
+    rect(x - width / 2, y + 6, width, 1, color);
+    text(label, x, y + 1, 10, color);
+  }
+
+  function drawPaper(p, index) {
+    if (p.got) return;
+    const bob = reducedMotion ? 0 : Math.sin(visualTime * 2.8 + index) * 2;
+    glow(p.x, p.y, 33, '#f6d77435');
+    ctx.strokeStyle = '#eed17b65'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(p.x, p.y + 9, 18, 9, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.save(); ctx.translate(p.x, p.y + bob); ctx.rotate((index - 1) * 0.13);
+    rect(-9, -12, 19, 23, '#87774f'); rect(-10, -14, 18, 23, '#f2db8d'); rect(-7, -10, 10, 2, '#a29566');
+    rect(-7, -4, 12, 1, '#a29566'); rect(-7, 1, 9, 1, '#a29566'); poly([[3, -14], [8, -9], [3, -9]], '#fff0bc');
+    ctx.restore(); text(`文件 ${index + 1}`, p.x, p.y - 26 + bob, 9, '#f3df99');
+  }
+
+  function drawPrinter() {
+    const { printer } = game.state, { x, y, approach } = WORLD.printer;
+    const busy = printer.state === 'printing' || printer.state === 'jammed';
+    const color = printer.state === 'jammed' ? '#fb795a' : printer.state === 'done' ? '#b4dba3' : '#edd487';
+    if (busy) {
+      const radius = reducedMotion ? 45 : 24 + (visualTime * 24) % 60;
+      ctx.strokeStyle = `rgba(235,185,96,${(1 - (radius - 24) / 60) * 0.5})`;
+      ctx.beginPath(); ctx.ellipse(x, y, radius, radius * 0.55, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+    if (printer.state === 'jammed') glow(x + 20, y - 35, 40, '#fc59337a');
+    if (game.state.papers.every(p => p.got) && printer.state !== 'done') glow(approach.x, approach.y, 32, '#f2d36b4a');
+    marker(printer.state === 'jammed' ? '卡纸！靠近维修' : printer.state === 'done' ? '打印完成 ✓' : busy ? '打印中 · 有噪声' : '02 · 打印机', x, 178, color);
+    if (printer.state !== 'idle') { rect(x - 29, 190, 58, 4, '#172b30'); rect(x - 29, 190, 58 * printer.progress, 4, color); }
+  }
+
+  function drawExit() {
+    const ready = game.state.printer.state === 'done', { x, y, approach } = WORLD.exit;
+    const color = ready ? '#eeda8d' : '#9bb5a8';
+    if (ready) {
+      glow(x, y, 48, '#f6dd6955'); glow(approach.x, approach.y, 35, '#f6dd6940');
+      ctx.strokeStyle = '#f2dc8a'; ctx.lineWidth = 2;
+      ctx.strokeRect(WORLD.exit.rect.x - 3, WORLD.exit.rect.y - 3, WORLD.exit.rect.w + 6, WORLD.exit.rect.h + 6);
+    }
+    marker(ready ? '空格 · 下班！' : '03 · 打卡机', x - 8, 173, color);
+  }
+
+  function drawVision(boss) {
+    if (game.state.phase === 'menu') return;
+    const chase = boss.mode === 'chase', radius = chase ? 190 : 155;
+    ctx.beginPath(); ctx.moveTo(boss.x, boss.y);
+    for (let i = 0; i <= 30; i++) {
+      const angle = boss.angle - 1.02 + 2.04 * i / 30;
+      const end = rayEnd(boss, { x: boss.x + Math.cos(angle) * radius, y: boss.y + Math.sin(angle) * radius });
+      ctx.lineTo(end.x, end.y);
+    }
+    ctx.closePath(); ctx.fillStyle = chase ? '#ec6a4e25' : '#f4dc8e16'; ctx.fill();
+    ctx.strokeStyle = chase ? '#f18a6350' : '#e9dfad30'; ctx.lineWidth = 1; ctx.stroke();
+  }
+
+  function drawPerson(person, boss = false, index = 0) {
+    const s = game.state, x = Math.round(person.x), y = Math.round(person.y);
+    const walking = person.moving && s.phase === 'playing';
+    const bob = walking && !reducedMotion ? Math.round(Math.sin(visualTime * 13)) : 0;
+    const female = !boss && s.role === 'female';
+    const facing = boss ? Math.abs(Math.cos(person.angle)) > 0.6 ? Math.cos(person.angle) > 0 ? 'right' : 'left' : Math.sin(person.angle) > 0 ? 'down' : 'up' : person.facing;
+    const side = facing === 'right' ? 1 : facing === 'left' ? -1 : 0, back = facing === 'up';
+    ctx.fillStyle = '#0a171b70'; ctx.beginPath(); ctx.ellipse(x + 2, y + 4, boss ? 17 : 14, 6, 0, 0, Math.PI * 2); ctx.fill();
+    if (!boss) {
+      ctx.strokeStyle = s.grace > 0 ? '#e5d791' : '#c0dac39a'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.ellipse(x, y + 2, 16, 7, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+    const hair = boss ? '#3c3f3a' : female ? '#49382c' : '#59402d';
+    const shirt = boss ? '#303f43' : female ? '#b0b8a1' : '#b8c4bc';
+    const shade = boss ? '#223238' : female ? '#8f9e8e' : '#94aaa6';
+    // The coordinates represent feet, so sprites sort correctly against partitions.
+    rect(x - 8, y - 10, 6, 12 + bob, '#273b40'); rect(x + 2, y - 10, 6, 12 - bob, '#24363c');
+    rect(x - 10, y - 1 + bob, 9, 5, '#17262c'); rect(x + 1, y - 1 - bob, 10, 5, '#18272b');
+    poly([[x - 11, y - 28], [x - 7, y - 33], [x + 7, y - 33], [x + 12, y - 27], [x + 9, y - 9], [x - 9, y - 9]], shirt);
+    rect(x + 7, y - 27, 5, 17, shade); rect(x - 14, y - 26 + bob, 5, 14, shirt); rect(x + 11, y - 26 - bob, 5, 14, shade);
+    rect(x - 14, y - 14 + bob, 5, 6, '#d0a078'); rect(x + 11, y - 14 - bob, 5, 6, '#ba8b66');
+    if (!back) {
+      poly([[x - 6, y - 31], [x, y - 25], [x + 6, y - 31], [x + 3, y - 23], [x - 3, y - 23]], '#e5e4cc');
+      if (boss || !female) poly([[x - 2, y - 27], [x + 2, y - 27], [x + 3, y - 15], [x, y - 12], [x - 2, y - 15]], boss ? '#b45a44' : '#34484a');
+      if (!boss) { rect(x + 5, y - 19, 5, 7, '#ddd5b6'); rect(x + 6, y - 17, 3, 2, '#6a9497'); }
+    }
+    rect(x - 10 + side, y - 47 + bob, 20, 18, '#dbad82'); rect(x + 7 + side, y - 45 + bob, 4, 13, '#c5966d');
+    rect(x - 12 + side, y - 41 + bob, 3, 6, '#c2936c');
+    poly([[x - 12, y - 43 + bob], [x - 12, y - 52 + bob], [x - 6, y - 57 + bob], [x + 5, y - 56 + bob], [x + 12, y - 50 + bob], [x + 10, y - 42 + bob], [x + 3, y - 47 + bob], [x - 1, y - 44 + bob], [x - 6, y - 47 + bob]], hair);
+    rect(x - 7, y - 54 + bob, 12, 4, boss ? '#56584c' : '#70523a');
+    if (back) rect(x - 10, y - 47 + bob, 20, 15, hair);
+    else if (side) { rect(x + side * 6, y - 40 + bob, 2, 3, '#29312d'); rect(x + side * 6 - 1, y - 44 + bob, 4, 2, hair); }
+    else { rect(x - 6, y - 40 + bob, 3, 3, '#29312d'); rect(x + 4, y - 40 + bob, 3, 3, '#29312d'); rect(x - 7, y - 44 + bob, 5, 2, hair); rect(x + 3, y - 44 + bob, 5, 2, hair); }
+    if (female) { rect(x - 12 - side * 3, y - 40 + bob, 6, 13, hair); rect(x - 11 - side * 3, y - 29 + bob, 5, 7, '#594133'); }
+    if (boss) {
+      rect(x - 10, y - 43 + bob, 3, 7, '#9a9e8a'); rect(x + 8, y - 43 + bob, 3, 7, '#818a7d');
+      if (index && !back) { rect(x - 7, y - 41 + bob, 15, 1, '#849487'); }
+      if (person.mode === 'chase') text('!', x, y - 65, 20, '#ff8a62');
+      else if (person.mode === 'investigate' || person.mode === 'search') text('?', x, y - 65, 15, '#f0d38b');
+      if (person.suspicion > 0 && person.mode !== 'chase') { rect(x - 12, y - 65, 24, 3, '#273b3b'); rect(x - 12, y - 65, 24 * person.suspicion, 3, '#f4cf78'); }
+    } else if (s.stunned > 0) { rect(x + 12, y - 32, 9, 13, '#223840'); rect(x + 13, y - 30, 7, 8, '#bdd4bd'); text('摸鱼中…', x, y - 66, 10, '#f2d77f'); }
+    else if (s.grace > 0) text('暂时安全', x, y - 65, 9, '#efe2a5');
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, WORLD.width, WORLD.height); drawBackground();
+    ctx.save();
+    const b = WORLD.bounds; ctx.beginPath(); ctx.rect(b.x, b.y, b.w, b.h); ctx.clip();
+    game.state.bosses.forEach(drawVision);
+    ctx.restore();
+    game.state.papers.forEach(drawPaper); drawPrinter(); drawExit();
+    const layers = game.state.bosses.map((boss, i) => ({ y: boss.y, render: () => drawPerson(boss, true, i) }));
+    if (backgroundReady) WORLD.occluders.forEach(d => layers.push({ y: d.depth, render: () => {
+      const sx = background.naturalWidth / WORLD.width, sy = background.naturalHeight / WORLD.height;
+      ctx.drawImage(background, d.x * sx, d.y * sy, d.w * sx, d.h * sy, d.x, d.y, d.w, d.h);
+    } }));
+    layers.push({ y: game.state.player.y, render: () => drawPerson(game.state.player) });
+    layers.sort((a, b) => a.y - b.y).forEach(layer => layer.render());
+  }
+
+  function unlockAudio() {
+    if (muted) return;
+    try { audioContext ||= new (window.AudioContext || window.webkitAudioContext)(); if (audioContext.state === 'suspended') audioContext.resume().catch(() => {}); } catch (_) { /* Audio is optional. */ }
+  }
+  function sound(type) {
+    if (muted || !audioContext || audioContext.state !== 'running') return;
+    const notes = { paper: [640, 880], print: [180, 240], repair: [400, 600], jam: [180, 120], alert: [320, 260], done: [550, 740, 880], win: [440, 660, 880, 1100], rewind: [260, 180, 90] }[type];
+    if (!notes) return;
+    notes.forEach((frequency, index) => {
+      const oscillator = audioContext.createOscillator(), gain = audioContext.createGain(), t = audioContext.currentTime + index * 0.09;
+      oscillator.type = 'triangle'; oscillator.frequency.value = frequency;
+      gain.gain.setValueAtTime(0, t); gain.gain.linearRampToValueAtTime(0.035, t + 0.012); gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+      oscillator.connect(gain); gain.connect(audioContext.destination); oscillator.start(t); oscillator.stop(t + 0.13);
+      oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); };
+    });
+  }
+  function showToast(message, seconds = 3.7) { toastText = message; toastUntil = performance.now() + seconds * 1000; }
+  function setText(id, value) { const el = $(id); if (el.textContent !== value) el.textContent = value; }
+  function showScreen(name) {
+    screen = name; document.body.dataset.view = name;
+    $('home-screen').hidden = name !== 'home'; $('select-screen').hidden = name !== 'select'; $('game-screen').hidden = name !== 'game';
+    keys.clear();
+  }
+  function focusFirst() { requestAnimationFrame(() => (document.querySelector('.role-choice.selected') || document.querySelector('.role-choice')).focus()); }
+  function start() {
+    if (!selectedRole) return;
+    unlockAudio(); game.start(selectedRole, { inverted: !$('normal-controls').checked, slack: $('slack-challenge').checked });
+    previousPhase = 'menu'; showScreen('game'); canvas.focus(); syncUI();
+  }
+  function goHome() { game.returnHome(); showScreen('home'); $('play-button').focus(); toastUntil = 0; }
+  function pause() { game.pause(); keys.clear(); syncUI(); }
+  function resume() { keys.clear(); game.resume(); canvas.focus(); syncUI(); }
+  function performAction() { unlockAudio(); game.interact(); syncUI(); }
+
+  function syncUI() {
+    const s = game.state;
+    for (const event of game.drainEvents()) { if (event.message && event.type !== 'rewind' && event.type !== 'win') showToast(event.message); sound(event.type); }
+    if (screen !== 'game') return;
+    const count = s.papers.filter(p => p.got).length, done = s.printer.state === 'done';
+    setText('clock', s.phase === 'won' ? '08:00' : clockLabel(s.elapsed));
+    setText('remaining', s.phase === 'won' ? '今天的工作已完成' : `本轮剩余 ${Math.ceil(CONFIG.duration - s.elapsed)} 秒`);
+    $('clock').parentElement.classList.toggle('urgent', CONFIG.duration - s.elapsed <= 15);
+    setText('cycle', `第 ${s.cycle} 轮周八`); setText('employee', `员工 · ${s.role === 'female' ? '小林' : '小周'}`);
+    setText('papers', `已收集 ${count} / 3`);
+    setText('printerState', { idle: '在办公室上方偏左', printing: '正在打印，可以暂时离开', jammed: '卡纸了！按空格维修', done: '打印完成，马上下班' }[s.printer.state]);
+    $('task-files').className = count === 3 ? 'done' : 'active';
+    $('task-printer').className = done ? 'done' : count === 3 ? 'active' : '';
+    $('task-exit').className = s.phase === 'won' ? 'done' : done ? 'active' : '';
+    setText('print-percent', `${Math.round(s.printer.progress * 100)}%`); $('print-progress').value = s.printer.progress;
+    setText('print-hint', { idle: '收齐文件后，靠近打印机按空格。', printing: '噪声会吸引主管。隔板后面更安全。', jammed: '文件卡在了周八。回去修一次就好。', done: '右上角的打卡机亮了。最后一段路！' }[s.printer.state]);
+    const chase = s.bosses.some(b => b.mode === 'chase'), investigate = s.bosses.some(b => b.mode === 'investigate'), suspicious = s.bosses.some(b => b.suspicion > 0.15);
+    setText('bossState', s.phase === 'won' ? '值班结束，成功下班' : s.grace > 0 ? '刚到公司，暂时安全' : chase ? '主管正在追赶！' : suspicious ? '主管好像看见你了' : investigate ? '主管在检查打印机' : '主管正在巡逻');
+    setText('boss-hint', s.phase === 'won' ? '这一轮周八，你走到了出口。' : chase ? '绕到桌子后，离开他的视线。' : investigate ? '可以利用这个机会绕路。' : '扇形区域是视野，隔板可以挡住它。');
+    $('bossState').closest('.boss-card').classList.toggle('danger', s.phase !== 'won' && (chase || suspicious));
+    setText('controls-label', game.options.inverted ? '周八异常 · 方向反转' : '辅助操作 · 正常方向');
+    setText('direction-guide', game.options.inverted ? '↑ 向下　↓ 向上　← 向右　→ 向左' : '↑ 向上　↓ 向下　← 向左　→ 向右');
+    setText('touch-direction', game.options.inverted ? '方向已反转' : '当前为正常方向');
+    const warning = game.options.slack && s.nextSlack - s.elapsed <= 3;
+    setText('slack-status', s.stunned > 0 ? `摸鱼故障还剩 ${s.stunned.toFixed(1)} 秒` : warning ? `${Math.ceil(s.nextSlack - s.elapsed)} 秒后摸鱼故障，先躲好！` : game.options.slack ? `距下次摸鱼故障还有 ${Math.ceil(s.nextSlack - s.elapsed)} 秒` : '文件和打印进度会跨循环保留。');
+    $('slack-status').classList.toggle('warning', warning || s.stunned > 0);
+    const action = game.interaction();
+    const objective = done ? '去右上角的打卡机下班' : s.printer.state === 'jammed' ? '回到打印机，按空格维修' : s.printer.state === 'printing' ? '正在打印，找个隔板躲一躲' : count === 3 ? '去上方偏左的打印机' : '寻找发光的文件，靠近后按空格';
+    setText('context-text', action ? action.text : objective);
+    $('context').className = `context ${action?.enabled ? 'actionable' : 'passive'}`;
+    $('context').hidden = s.phase !== 'playing';
+    $('toast').textContent = toastText; $('toast').classList.toggle('show', performance.now() < toastUntil && s.phase === 'playing');
+    $('pause-screen').hidden = s.phase !== 'paused'; $('rewind-screen').hidden = s.phase !== 'rewinding'; $('win-screen').hidden = s.phase !== 'won';
+    setText('rewind-reason', s.reason);
+    setText('rewind-kept', `已保留 ${count} 份文件 · 打印 ${Math.round(s.printer.progress * 100)}%${s.printer.repaired ? ' · 卡纸已修复' : ''}`);
+    if (s.phase !== previousPhase) {
+      keys.clear();
+      if (s.phase === 'paused') $('resume').focus();
+      if (s.phase === 'won') {
+        $('win-stats').replaceChildren();
+        [[s.cycle, '轮周八'], [Math.ceil(s.runTime), '秒实际用时'], [s.captures, '次被抓']].forEach(([value, label]) => {
+          const item = document.createElement('div'), number = document.createElement('b'); number.textContent = value; item.append(number, label); $('win-stats').append(item);
+        });
+        $('play-again').focus();
+      }
+      previousPhase = s.phase;
+    }
+    $('pause').disabled = !['playing', 'paused'].includes(s.phase);
+    setText('pause', s.phase === 'paused' ? '继续 ▶' : '暂停 Ⅱ');
+  }
+
+  document.querySelectorAll('.role-choice').forEach(button => button.addEventListener('click', () => {
+    selectedRole = button.dataset.role;
+    document.querySelectorAll('.role-choice').forEach(item => { const selected = item === button; item.classList.toggle('selected', selected); item.setAttribute('aria-pressed', selected); });
+    $('start').disabled = false; setText('start', `${selectedRole === 'female' ? '小林' : '小周'}，开始值班 →`);
+  }));
+  $('play-button').onclick = () => { showScreen('select'); focusFirst(); };
+  $('back-home').onclick = goHome; $('start').onclick = start;
+  $('pause').onclick = () => game.state.phase === 'paused' ? resume() : pause();
+  $('resume').onclick = resume; $('restart').onclick = start; $('leave').onclick = goHome;
+  $('play-again').onclick = start; $('win-home').onclick = goHome;
+  $('brand-pause').onclick = event => { event.preventDefault(); pause(); };
+  function updateSoundButton() { setText('sound', muted ? '音效：关' : '音效：开'); $('sound').setAttribute('aria-pressed', muted); }
+  $('sound').onclick = () => { muted = !muted; try { localStorage.setItem('week-eight-muted', String(muted)); } catch (_) {} unlockAudio(); updateSoundButton(); };
+  updateSoundButton();
+  $('fullscreen').onclick = async () => {
+    try { if (document.fullscreenElement) await document.exitFullscreen(); else if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen(); else showToast('这个浏览器暂不支持全屏，请使用横屏。'); }
+    catch (_) { showToast('未能进入全屏，仍可继续游戏。'); }
+  };
+  document.addEventListener('fullscreenchange', () => setText('fullscreen', document.fullscreenElement ? '退出全屏 ↙' : '全屏 ↗'));
+  const moveCodes = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD']);
+  window.addEventListener('keydown', event => {
+    if (screen !== 'game' || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.code === 'Tab') {
+      const dialog = document.querySelector('.stage-overlay:not([hidden]) .dialog');
+      if (dialog) {
+        const buttons = [...dialog.querySelectorAll('button')], first = buttons[0], last = buttons[buttons.length - 1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+      }
+      return;
+    }
+    if (event.code === 'Escape' && !event.repeat) { event.preventDefault(); if (game.state.phase === 'paused') resume(); else pause(); return; }
+    if (game.state.phase !== 'playing') return;
+    if (moveCodes.has(event.code)) { event.preventDefault(); keys.add(event.code); }
+    if (['Space', 'KeyE', 'KeyR'].includes(event.code)) {
+      if (document.activeElement?.tagName === 'BUTTON' && event.code === 'Space') return;
+      event.preventDefault(); if (event.repeat) return;
+      if (event.code === 'KeyR') { game.rewind(); syncUI(); } else performAction();
+    }
+  });
+  window.addEventListener('keyup', event => keys.delete(event.code));
+  window.addEventListener('blur', () => { keys.clear(); pause(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { keys.clear(); pause(); } });
+  document.querySelectorAll('[data-key]').forEach(button => {
+    button.addEventListener('pointerdown', event => { event.preventDefault(); if (game.state.phase !== 'playing') return; keys.add(button.dataset.key); button.setPointerCapture(event.pointerId); });
+    for (const eventName of ['pointerup', 'pointercancel', 'lostpointercapture']) button.addEventListener(eventName, () => keys.delete(button.dataset.key));
+  });
+  $('touch-interact').onclick = performAction;
+  function loop(time) {
+    const dt = lastTime ? Math.min((time - lastTime) / 1000, 0.05) : 0; lastTime = time;
+    if (screen === 'game') {
+      if (game.state.phase === 'playing') visualTime += dt;
+      const input = { x: Number(keys.has('ArrowRight') || keys.has('KeyD')) - Number(keys.has('ArrowLeft') || keys.has('KeyA')), y: Number(keys.has('ArrowDown') || keys.has('KeyS')) - Number(keys.has('ArrowUp') || keys.has('KeyW')) };
+      game.update(dt, input); syncUI(); draw();
+    }
+    requestAnimationFrame(loop);
+  }
+  draw(); requestAnimationFrame(loop);
 })();
-
-
-
-
-
-
-
-
-

@@ -1,34 +1,96 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>卡在周八</title>
-<style>
-:root{color-scheme:dark;--ink:#17222a;--panel:#dce8e9;--cyan:#aeeeff;--yellow:#fff06a;--red:#ff5757}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;overflow:hidden;background:#101920;color:#edf5f5;font-family:system-ui,"Microsoft YaHei",sans-serif}
-main{width:100vw;height:100vh;padding:0;display:flex;flex-direction:column}.top{position:absolute;z-index:5;top:12px;left:16px;right:16px;display:flex;align-items:start;justify-content:space-between;gap:16px;margin:0;pointer-events:none}.top>*{pointer-events:auto}.title{font-weight:950;font-size:clamp(25px,4vw,42px);letter-spacing:.08em;text-shadow:3px 3px #55808a}.title span{color:var(--yellow)}.sub{color:#a8c0c5;font-size:13px}.hud{display:flex;gap:8px;flex-wrap:wrap;justify-content:end}.pill{border:1px solid #607982;background:#1b2930;padding:7px 11px;border-radius:8px;font-size:13px}.pill b{color:var(--yellow)}.fullscreen{pointer-events:auto;border:1px solid #718990;background:#1b2930;color:#eef5eb;padding:7px 10px;border-radius:7px;cursor:pointer}.fullscreen:hover{border-color:var(--yellow);color:var(--yellow)}
-.frame{position:relative;flex:1;min-height:0;border:0;box-shadow:none;background:#d8e3e2;overflow:hidden}.frame canvas{display:block;width:100%;height:100%;image-rendering:pixelated;cursor:crosshair}.scan{pointer-events:none;position:absolute;inset:0;background:repeating-linear-gradient(0deg,#06151b0b 0 1px,transparent 1px 4px);mix-blend-mode:multiply}.toast{position:absolute;top:14px;left:50%;transform:translateX(-50%);background:#15242be8;border:2px solid #d9f2f3;color:white;padding:9px 15px;border-radius:5px;font-weight:800;white-space:nowrap;opacity:0;transition:opacity .15s}.toast.show{opacity:1}.help{position:absolute;z-index:5;left:16px;right:16px;bottom:10px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:#d4e0de;font-size:12px;margin:0;text-shadow:0 1px 4px #000}.key{color:#fff;border:1px solid #718990;border-bottom-width:3px;padding:2px 6px;border-radius:4px}.intro{position:absolute;inset:0;display:grid;place-items:center;background:#10202bc9}.card{max-width:460px;margin:20px;background:#e9f2ef;color:#18262c;padding:24px 28px;border:4px solid #202f36;box-shadow:8px 8px 0 #607982;text-align:center}.card h2{font-size:30px;margin:0 0 8px}.hero-design{width:72px;height:84px;margin:6px auto 10px;display:block;image-rendering:pixelated;filter:drop-shadow(4px 5px 0 #5f7075)}.role-grid{display:flex;gap:12px;justify-content:center;margin:14px 0}.menu-shell .role-choice{width:156px;padding:10px 8px 8px;border:2px solid #9aa9a8;background:#dce5e2;color:#253138;cursor:pointer;font:inherit;font-weight:800;box-shadow:0 3px 0 #879694}.menu-shell .role-choice:hover,.menu-shell .role-choice.selected{border:3px solid #e34d4a;background:#fff7df;transform:translateY(-2px)}.role-choice svg{display:block;width:66px;height:84px;margin:2px auto 6px;image-rendering:pixelated}.role-choice small{display:block;color:#647076;font-weight:600;margin-top:3px}.card button:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}.card p{line-height:1.7}.card button{border:0;background:#ed4e4e;color:white;font-weight:900;font-size:17px;padding:11px 22px;cursor:pointer;box-shadow:4px 4px 0 #7c2828}.card small{display:block;color:#59676a;margin-top:12px}
-@media(max-width:700px){.top{top:8px;left:8px;right:8px;display:block}.title{font-size:23px}.sub{font-size:10px}.hud{justify-content:start;margin-top:6px}.pill{padding:4px 7px;font-size:10px}.help{left:8px;right:8px;bottom:6px;font-size:10px}.help span:last-child{display:none}.frame .card{padding:16px 18px}.frame .card h2{font-size:24px}}\n.menu-shell{width:min(92vw,760px);max-height:92vh;overflow:auto;background:linear-gradient(145deg,#152535,#263746 64%,#111a25);border:2px solid #9eacaf;box-shadow:0 0 0 6px #111923,0 18px 80px #000c;color:#f2eee0;position:relative}.menu-shell:before{content:"";position:absolute;inset:8px;border:1px solid #8fa3a555;pointer-events:none}.menu-screen{position:relative;padding:24px 34px 26px;text-align:center}.menu-screen[hidden]{display:none}.eyebrow{font:700 11px monospace;letter-spacing:.24em;color:#9cb6c2}.game-logo{margin:5px 0 0;font-size:clamp(42px,7vw,74px);font-weight:1000;letter-spacing:.12em;text-shadow:4px 5px #0b1118;color:#f4edd8}.game-logo span{color:#fb554a}.tagline{margin:0;color:#c4cfce;font-weight:800;letter-spacing:.08em}.poster-art{height:220px;position:relative;margin:13px auto 9px;overflow:hidden;background:linear-gradient(180deg,#101b2b,#243749 55%,#17222e);border:1px solid #627986;box-shadow:inset 0 0 55px #050a11}.poster-art img{width:100%;height:100%;display:block;object-fit:cover;object-position:center}.poster-art:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,#e4f5ff10 0 1px,transparent 1px 4px);opacity:.6}.poster-clock{position:absolute;right:9%;top:9px;width:94px;height:94px;border-radius:50%;background:#e4d9b9;color:#1b232b;border:8px solid #3d4851;box-shadow:0 0 30px #ffdc8b88;font:bold 62px Georgia;line-height:78px}.poster-clock:after{content:"";position:absolute;width:4px;height:34px;background:#1c2730;left:50%;top:8px;transform:rotate(33deg);transform-origin:bottom}.poster-worker{position:absolute;bottom:10px;width:65px;height:124px;filter:drop-shadow(6px 6px 0 #060b12);image-rendering:pixelated}.worker-one{left:33%;transform:rotate(-8deg)}.worker-two{left:51%;height:112px;transform:rotate(9deg)}.poster-worker:before{content:"";position:absolute;left:17px;top:3px;width:34px;height:32px;background:#d79a72;box-shadow:0 -9px 0 4px #50382b, -7px 3px #50382b, 9px -1px #50382b}.poster-worker:after{content:"";position:absolute;left:10px;top:38px;width:48px;height:48px;background:#b8c2c3;clip-path:polygon(18% 0,82% 0,100% 22%,85% 100%,15% 100%,0 22%)}.poster-worker i{position:absolute;z-index:2;left:30px;top:44px;width:8px;height:39px;background:#28303a;clip-path:polygon(0 0,100% 0,70% 85%,50% 100%,25% 85%)}.poster-worker:after{box-shadow:0 47px 0 -4px #202631}.poster-paper{position:absolute;background:#f0dd9b;color:#38414a;padding:5px;font:700 8px monospace;transform:rotate(-18deg);box-shadow:2px 3px #090f15}.p1{left:17%;top:53%}.p2{right:27%;top:63%;transform:rotate(13deg)}.poster-printer{position:absolute;left:72%;bottom:18px;width:55px;height:43px;background:#74828a;color:#eff5e9;font-size:30px;line-height:43px;border-bottom:8px solid #3e4b55}.poster-stamp{position:absolute;right:6%;bottom:12px;background:#f7d76e;color:#232b30;padding:6px 8px;font:bold 18px monospace;box-shadow:0 0 25px #ffd34d99}.poster-stamp small{font:700 8px sans-serif}.play-button,.start-button{border:0;background:#f34e45;color:#fff7e7;font-weight:1000;letter-spacing:.14em;padding:12px 34px;font-size:20px;cursor:pointer;box-shadow:5px 5px 0 #8f2b2a}.play-button:hover,.start-button:not(:disabled):hover{background:#ff6b56;transform:translate(-1px,-1px)}.play-button span{font-size:14px;margin-left:12px}.menu-hint{display:block;color:#a8bec2;font-size:11px;margin-top:12px}.select-screen h2,.win-screen h2{font-size:31px;margin:8px 0}.select-sub{margin:0;color:#bbc9c7}.role-grid{display:flex;gap:18px;justify-content:center;margin:20px 0}.menu-shell .role-choice{width:185px;min-height:188px;padding:10px;border:2px solid #637985;background:#263746;color:#e8e5d8;cursor:pointer;font:inherit;box-shadow:0 4px 0 #0a1016}.menu-shell .role-choice:hover,.menu-shell .role-choice.selected{border:3px solid #f2cd66;background:#344a57;transform:translateY(-2px)}.role-choice svg{display:block;width:80px;height:103px;margin:0 auto 5px;image-rendering:pixelated}.role-choice b{display:block;font-size:17px}.role-choice small{display:block;color:#aebec0;font-weight:600;margin-top:3px}.menu-actions{display:flex;justify-content:center;gap:14px}.back-button{border:1px solid #82949a;background:transparent;color:#dfe9e3;padding:11px 24px;font-weight:800;cursor:pointer}.start-button:disabled{opacity:.4;cursor:not-allowed;box-shadow:none}.win-screen p{font-size:18px;line-height:1.8;color:#d5e0d9}.win-clock{font:bold 48px monospace;color:#ffe174;text-shadow:0 0 24px #ffd25b99;margin:18px}
-.menu-shell{width:100%;height:100%;max-width:none;max-height:none;overflow:hidden;background:transparent;border:0;box-shadow:none;display:grid;place-items:center}.home-screen{position:absolute;inset:0;width:100%;height:100%;padding:0;text-align:left;overflow:hidden}.home-screen .poster-art{position:absolute;inset:0;width:100%;height:100%;margin:0;border:0;box-shadow:none;background:#101923}.home-screen .poster-art img{width:100%;height:100%;object-fit:cover;object-position:center}.home-screen:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(0deg,#070c14a8,transparent 25%),linear-gradient(90deg,#07101a12,transparent 60%,#07101a33)}.home-screen .eyebrow,.home-screen .game-logo,.home-screen .tagline{display:none}.home-screen .play-button{position:absolute;z-index:2;right:7%;bottom:9%;min-width:180px;font-size:24px;box-shadow:6px 6px 0 #742322}.home-screen .menu-hint{position:absolute;z-index:2;right:7%;bottom:3%;color:#fff2d6;text-shadow:0 2px 6px #000;font-size:12px}.select-screen,.win-screen{z-index:3;width:min(580px,92vw);background:linear-gradient(145deg,#152535,#263746 64%,#111a25);border:2px solid #9eacaf;box-shadow:0 0 0 6px #111923,0 18px 80px #000c}.select-screen{padding:25px 30px}.win-screen{padding:32px}.role-grid{gap:16px}.menu-actions{margin-top:10px}
-@media(max-width:700px){.home-screen .play-button{right:6%;bottom:11%;min-width:130px;padding:10px 20px;font-size:19px}.home-screen .menu-hint{right:6%;bottom:4%;font-size:10px}.select-screen,.win-screen{padding:18px 14px}.role-grid{gap:8px}.menu-shell .role-choice{width:44%;min-height:168px;padding:8px 4px}.role-choice svg{height:85px}}
-</style></head>
-<body><main>
-<header class="top"><div><div class="title">卡在<span>周八</span></div><div class="sub">17:00 上班 · 08:00 下班 · 时间与方向都不太对</div></div><div class="hud"><div class="pill">时间 <b id="clock">17:00</b></div><div class="pill">文件 <b id="papers">0 / 3</b></div><div class="pill">打印机 <b id="printerState">待命</b></div><div class="pill">主管 <b id="bossState">巡逻中</b></div><button class="fullscreen" id="fullscreen">⛶ 全屏</button></div></header>
-<div class="frame"><canvas id="game" width="960" height="600" aria-label="卡在周八办公室游戏画面"></canvas><div class="scan"></div><div class="toast" id="toast"></div><div class="intro" id="intro"><div class="menu-shell">
-<section class="menu-screen home-screen" id="home-screen"><div class="eyebrow">TIME ANOMALY OFFICE · SHIFT 08</div><h2 class="game-logo">卡在<span>周八</span></h2><p class="tagline">17:00 上班　／　08:00 下班</p><p id="captureNotice" hidden style="color:#ff8b7e;font-weight:900">主管抓到你了，掉线重连完成。周八又开始了。</p><div class="poster-art"><img src="cover.png" alt="卡在周八游戏封面"></div><button id="play-button" class="play-button">PLAY <span>▶</span></button><small class="menu-hint">出口在办公室右上角，门旁有“出口 / EXIT”箭头。<br>方向键反转 · 空格互动 · R 重开</small></section>
-<section class="menu-screen select-screen" id="select-screen" hidden><div class="eyebrow">CHOOSE YOUR NIGHT SHIFT PARTNER</div><h2>选择值班员工</h2><p class="select-sub">选好角色，再开始这场周八加班。</p><div class="role-grid"><button class="role-choice" data-role="male" aria-label="选择男职员"><svg viewBox="0 0 48 60" shape-rendering="crispEdges"><rect x="13" y="3" width="22" height="16" fill="#553b2d"/><rect x="10" y="8" width="28" height="17" fill="#d99a70"/><rect x="13" y="8" width="22" height="5" fill="#553b2d"/><rect x="16" y="17" width="3" height="3" fill="#20242a"/><rect x="29" y="17" width="3" height="3" fill="#20242a"/><rect x="9" y="26" width="30" height="18" fill="#b8c2c3"/><rect x="20" y="26" width="8" height="5" fill="#e0e3dc"/><path d="M21 30h6v12l-3 3-3-3z" fill="#252a32"/><rect x="31" y="34" width="5" height="7" fill="#d5ccae"/><rect x="12" y="43" width="10" height="12" fill="#252b36"/><rect x="26" y="43" width="10" height="12" fill="#252b36"/><rect x="10" y="54" width="12" height="4" fill="#11151c"/><rect x="26" y="54" width="12" height="4" fill="#11151c"/></svg><b>小周</b><small>白衬衫 · 领带 · 工牌</small></button><button class="role-choice" data-role="female" aria-label="选择女职员"><svg viewBox="0 0 48 60" shape-rendering="crispEdges"><rect x="8" y="6" width="31" height="23" fill="#49352c"/><rect x="31" y="23" width="11" height="12" fill="#49352c"/><rect x="11" y="9" width="27" height="17" fill="#d99a70"/><rect x="14" y="7" width="23" height="8" fill="#49352c"/><rect x="16" y="17" width="3" height="3" fill="#20242a"/><rect x="29" y="17" width="3" height="3" fill="#20242a"/><rect x="9" y="27" width="30" height="18" fill="#aebbb9"/><path d="M18 27l6 7 6-7" fill="#e0e3dc"/><rect x="12" y="44" width="10" height="11" fill="#252b36"/><rect x="26" y="44" width="10" height="11" fill="#252b36"/><rect x="10" y="54" width="12" height="4" fill="#11151c"/><rect x="26" y="54" width="12" height="4" fill="#11151c"/><rect x="31" y="35" width="5" height="6" fill="#d5ccae"/></svg><b>小林</b><small>卷袖衬衫 · 低马尾 · 工牌</small></button></div><div class="menu-actions"><button id="back-home" class="back-button">返回</button><button id="start" class="start-button" disabled>开始值班</button></div></section>
-<section class="menu-screen win-screen" id="win-screen" hidden><div class="eyebrow">SHIFT COMPLETED</div><h2>下班成功！</h2><div class="win-clock">08:00</div><p>打卡完成。<br>周九见，别迟到。</p><button id="play-again" class="play-button">再值一次班 <span>↻</span></button></section>
-</div></div></div>
-<footer class="help"><span>移动：方向键（反向）　互动：<span class="key">空格</span>　重新开始：<span class="key">R</span></span><span>低模块面 · 像素抖动 · 冷白荧光灯</span></footer>
-</main><script>document.getElementById("fullscreen").addEventListener("click",async()=>{try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen();else await document.exitFullscreen()}catch(e){}});document.addEventListener("fullscreenchange",()=>{document.getElementById("fullscreen").textContent=document.fullscreenElement?"⛶ 退出全屏":"⛶ 全屏"});</script><script src="game.js"></script></body></html>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#121d23">
+  <title>卡在周八 · 今天也要准时下班</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23121d23'/%3E%3Ctext x='32' y='48' text-anchor='middle' font-size='48' font-weight='900' fill='%23f26a53'%3E8%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <script src="engine.js" defer></script>
+  <script src="game.js" defer></script>
+</head>
+<body data-view="home">
+  <main>
+    <section id="home-screen" class="home-screen" aria-labelledby="home-title">
+      <img class="cover" src="cover.png" alt="男女职员抱着文件躲避主管，冲向早八打卡机">
+      <div class="cover-shade"></div>
+      <h1 id="home-title" class="sr-only">卡在周八</h1>
+      <div class="home-label"><span class="status-dot"></span> 周八，正在循环</div>
+      <div class="home-action">
+        <p class="eyebrow">还有三份文件，和一个下班的机会。</p>
+        <button id="play-button" class="button primary large">开始值班 <span aria-hidden="true">↗</span></button>
+        <p class="home-note">收集文件 · 躲开主管 · 早八打卡</p>
+      </div>
+      <p class="home-footer">一间办公室。一场永远多出来的加班。</p>
+    </section>
 
+    <section id="select-screen" class="selection-screen" aria-labelledby="select-title" hidden>
+      <div class="selection-card">
+        <div class="eyebrow">周八 · 员工档案</div>
+        <h1 id="select-title">今晚，谁先下班？</h1>
+        <p class="muted">两位员工能力相同。选好角色，带上你的下班决心。</p>
+        <div class="role-grid" role="group" aria-label="选择员工">
+          <button class="role-choice" data-role="male" aria-pressed="false">
+            <span class="role-art"><img src="assets/character-male.jpg" alt="小周，灰蓝衬衫和松开的领带"></span>
+            <span class="role-caption"><b>小周</b><span>“这份打完，我就走。”</span></span>
+            <span class="selection-check" aria-hidden="true">✓</span>
+          </button>
+          <button class="role-choice" data-role="female" aria-pressed="false">
+            <span class="role-art"><img src="assets/character-female.jpg" alt="小林，灰绿衬衫和低马尾"></span>
+            <span class="role-caption"><b>小林</b><span>“下班的路，我记得。”</span></span>
+            <span class="selection-check" aria-hidden="true">✓</span>
+          </button>
+        </div>
+        <div class="settings">
+          <label><input id="normal-controls" type="checkbox"><span><b>辅助操作：正常方向</b><small>默认方向反转，↑会向下走。</small></span></label>
+          <label><input id="slack-challenge" type="checkbox"><span><b>加点难度：摸鱼故障</b><small>每 20 秒停顿 2 秒，提前 3 秒预警。</small></span></label>
+        </div>
+        <div class="selection-actions"><button id="back-home" class="button secondary">返回封面</button><button id="start" class="button primary" disabled>先选一位员工</button></div>
+        <p class="selection-footnote">每轮 90 秒 · 被抓后文件和打印进度保留 · 隔板能挡住主管视线</p>
+      </div>
+    </section>
 
-
-
-
-
-
-
-
-
-
+    <section id="game-screen" class="game-screen" aria-label="办公室" hidden>
+      <header class="game-header">
+        <a class="wordmark" href="#" id="brand-pause" aria-label="暂停游戏">卡在<span>周八</span><small>今天也要准时下班</small></a>
+        <div class="shift-clock"><span class="eyebrow">办公室时间</span><b id="clock">17:00</b><span id="remaining">本轮剩余 90 秒</span></div>
+        <div class="header-actions"><button id="sound" class="icon-button" aria-pressed="false">音效：开</button><button id="fullscreen" class="icon-button">全屏 ↗</button><button id="pause" class="icon-button">暂停 Ⅱ</button></div>
+      </header>
+      <div class="play-layout">
+        <div class="stage-wrap">
+          <canvas id="game" width="960" height="640" tabindex="0" aria-label="办公室游戏，方向键或 WASD 移动，空格互动，Esc 暂停"></canvas>
+          <div class="stage-label"><span class="status-dot"></span> <span id="cycle">第 1 轮周八</span></div>
+          <div id="toast" class="toast" role="status" aria-live="polite"></div>
+          <div id="context" class="context"><kbd>空格</kbd><span id="context-text">靠近文件，按空格拾取</span></div>
+          <div id="rewind-screen" class="stage-overlay rewind-screen" hidden>
+            <div class="rewind-symbol" aria-hidden="true">↶</div><p class="eyebrow">时间正在倒带</p><h2 id="rewind-reason">被主管抓到了</h2><p id="rewind-kept">已收集的文件和打印进度都还在。</p><b>17:00</b>
+          </div>
+          <div id="pause-screen" class="stage-overlay" hidden>
+            <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+              <p class="eyebrow">让时间停一会儿</p><h2 id="pause-title">暂停值班</h2><p class="muted">离开窗口会自动暂停，不用担心被抓。</p>
+              <button id="resume" class="button primary">继续这一轮</button><button id="restart" class="button secondary">重新开局 · 清空进度</button><button id="leave" class="text-button">结束本局，返回封面</button>
+            </div>
+          </div>
+          <div id="win-screen" class="stage-overlay win-screen" hidden>
+            <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="win-title"><p class="eyebrow">下班打卡已确认</p><div class="win-time">08:00</div><h2 id="win-title">终于，下班了。</h2><p class="muted">周九见。希望那天不用加班。</p><div id="win-stats" class="win-stats"></div><button id="play-again" class="button primary">再值一次班 ↻</button><button id="win-home" class="text-button">返回封面</button></div>
+          </div>
+        </div>
+        <aside class="shift-panel" aria-label="任务和办公室状态">
+          <div class="panel-heading"><span class="eyebrow">下班清单</span><span id="employee">员工 · 小周</span></div>
+          <ol class="tasks">
+            <li id="task-files" class="active"><span class="task-number">01</span><div><b>找齐三份文件</b><p id="papers">已收集 0 / 3</p></div><span class="task-check" aria-hidden="true">✓</span></li>
+            <li id="task-printer"><span class="task-number">02</span><div><b>完成打印</b><p id="printerState">在办公室上方偏左</p></div><span class="task-check" aria-hidden="true">✓</span></li>
+            <li id="task-exit"><span class="task-number">03</span><div><b>打卡下班</b><p>出口在右上角</p></div><span class="task-check" aria-hidden="true">✓</span></li>
+          </ol>
+          <div class="print-card"><div><span>打印进度</span><b id="print-percent">0%</b></div><progress id="print-progress" max="1" value="0" aria-label="打印进度"></progress><p id="print-hint">收齐文件后，靠近打印机按空格。</p></div>
+          <div class="boss-card"><span class="status-dot" id="boss-dot"></span><div><b id="bossState">主管正在巡逻</b><p id="boss-hint">扇形区域是视野，隔板可以挡住它。</p></div></div>
+          <div class="control-card"><span class="eyebrow" id="controls-label">周八异常 · 方向反转</span><div id="direction-guide" class="direction-guide">↑ 向下　↓ 向上<br>← 向右　→ 向左</div><p id="slack-status">文件和打印进度会跨循环保留。</p></div>
+        </aside>
+      </div>
+      <footer class="game-footer"><span><kbd>方向键 / WASD</kbd> 移动 <kbd>空格 / E</kbd> 互动 <kbd>R</kbd> 循环 <kbd>Esc</kbd> 暂停</span><span>灯亮的地方，不一定安全。</span></footer>
+      <div class="touch-controls" aria-label="触摸操作"><div class="dpad"><button data-key="ArrowUp" aria-label="按上方向键">↑</button><button data-key="ArrowLeft" aria-label="按左方向键">←</button><button data-key="ArrowDown" aria-label="按下方向键">↓</button><button data-key="ArrowRight" aria-label="按右方向键">→</button></div><p>横屏更容易看清办公室<br><span id="touch-direction">方向已反转</span></p><button id="touch-interact" class="button primary">互动</button></div>
+    </section>
+  </main>
+</body>
+</html>

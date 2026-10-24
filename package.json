@@ -1,0 +1,10 @@
+{
+  "name": "week-eight-office-game",
+  "private": true,
+  "version": "0.2.0",
+  "description": "卡在周八：原生 Canvas 办公室循环逃脱小游戏",
+  "scripts": {
+    "test": "node --test tests/*.test.cjs",
+    "start": "python3 -m http.server 8768 --bind 127.0.0.1"
+  }
+}

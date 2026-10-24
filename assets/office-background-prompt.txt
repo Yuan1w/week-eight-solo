@@ -1,0 +1,8 @@
+Mode: built-in image_gen; precise-object-edit.
+Source: 用户桌面的 微信图片_20261024153440_262_500.png (1536 × 1024).
+
+Use case: precise-object-edit
+Asset type: clean background for a top-down office game.
+Input image 1 is the edit target.
+Primary request: Remove only the two human characters and their cast shadows from this exact office image: the small employee standing in the aisle near the center (around x697,y406), and the suited boss standing in the right aisle (around x1302,y402), coordinates relative to the 1536x1024 original. Fill those small removed areas with the continuing blue-gray tiled floor, matching grout, reflections and texture.
+Constraints: Preserve the exact 1536x1024 composition and 3:2 aspect ratio, perspective, furniture positions, all cubicle walls, printer, loose paper, exit door, clock, calendar, lights, colors, pixel-art texture and every other object. Do not redesign the room. Do not move, enlarge or shrink anything. Keep the same dark cool lighting and original camera. No people, no character shadows, no UI, no added labels or text. Change only the two people and their shadows.
