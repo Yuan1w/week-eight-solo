@@ -2,7 +2,7 @@
 const canvas=document.querySelector('#game'),ctx=canvas.getContext('2d'),W=canvas.width,H=canvas.height;
 ctx.imageSmoothingEnabled=false;
 const ui={clock:document.querySelector('#clock'),papers:document.querySelector('#papers'),printer:document.querySelector('#printerState'),boss:document.querySelector('#bossState'),toast:document.querySelector('#toast'),intro:document.querySelector('#intro')};
-const keys=new Set();let started=false,won=false,elapsed=0,last=0,toastTimer=0,glitch=0;
+const keys=new Set();let started=false,won=false,elapsed=0,last=0,toastTimer=0,glitch=0,selectedRole=null;
 const player={x:115,y:500,r:12,speed:155,face:1};
 const desk=[{x:185,y:175,w:160,h:75},{x:420,y:155,w:160,h:75},{x:680,y:190,w:150,h:75},{x:230,y:365,w:160,h:78},{x:505,y:375,w:155,h:74},{x:735,y:400,w:120,h:68}];
 const papers=[{x:300,y:275,got:false},{x:615,y:290,got:false},{x:825,y:520,got:false}];
@@ -55,19 +55,21 @@ function drawPrinter(){const p=printer;rect(p.x-2,p.y+8,p.w+8,p.h,'#64777c');pol
 function drawPaper(p,i){if(p.got)return;ctx.save();ctx.translate(p.x,p.y);ctx.rotate((i-1)*.12);poly([[-9,-13],[8,-13],[11,10],[-11,12]],'#fff16a');poly([[-9,-13],[8,-13],[5,-8],[-9,-7]],'#fff9bd');rect(-5,0,11,2,'#9c9655');rect(-5,5,9,2,'#9c9655');ctx.restore();text('!',p.x,p.y-17,14,'#c4a900')}
 function drawClockin(){rect(clockin.x-13,clockin.y-20,26,40,'#52656b');rect(clockin.x-9,clockin.y-15,18,12,'#b8f5ef');text('打卡',clockin.x,clockin.y+3,8,'#1b3439');rect(clockin.x-6,clockin.y+9,12,3,'#e5e8df')}
 function drawPerson(o,isBoss=false){
- const x=Math.round(o.x),y=Math.round(o.y),bob=(keys.size&&!isBoss)?Math.floor(elapsed*9)%2:0;
+ const x=Math.round(o.x),y=Math.round(o.y),bob=(keys.size&&!isBoss)?Math.floor(elapsed*9)%2:0,female=!isBoss&&selectedRole==='female';
  // small blocky low-poly office worker, rendered as a top-down game sprite
  rect(x-12,y+16,25,5,'#05090dbb');
  // legs and shoes
  rect(x-8,y+7+bob,6,12,'#202631');rect(x+2,y+7-bob,6,12,'#252b36');rect(x-9,y+17+bob,8,4,'#10141b');rect(x+1,y+17-bob,9,4,'#11151c');
  // shirt torso, shoulders and tie
- poly([[x-10,y-7],[x-6,y-12],[x+6,y-12],[x+11,y-6],[x+8,y+9],[x-8,y+9]],isBoss?'#263545':'#b8c2c3');
+ if(female){rect(x+5,y-18,6,12,'#49352c');rect(x+8,y-10,5,6,'#49352c')}
+ poly([[x-10,y-7],[x-6,y-12],[x+6,y-12],[x+11,y-6],[x+8,y+9],[x-8,y+9]],isBoss?'#263545':female?'#aebbb9':'#b8c2c3');
  poly([[x-9,y-7],[x-5,y-11],[x-2,y-7],[x-6,y-2]],isBoss?'#445363':'#e0e3dc');poly([[x+2,y-7],[x+6,y-11],[x+10,y-7],[x+6,y-2]],isBoss?'#445363':'#e0e3dc');
  if(isBoss){poly([[x-3,y-7],[x,y-5],[x+3,y-7],[x+2,y+6],[x,y+9],[x-2,y+6]],'#8a292e');rect(x+5,y-1,3,4,'#d9b65a')}
+ else if(female){poly([[x-7,y-7],[x-3,y-10],[x,y-5],[x+4,y-10],[x+9,y-7],[x+6,y-2],[x,y+1]],'#dfe3dc');rect(x+5,y-1,4,6,'#d5ccae');rect(x+6,y,2,2,'#76a9bd')}
  else {poly([[x-2,y-7],[x,y-5],[x+2,y-7],[x+2,y+5],[x,y+8],[x-2,y+5]],'#252a32');rect(x+5,y-1,4,6,'#d5ccae');rect(x+6,y,2,2,'#76a9bd')}
  // blocky head, ears, hair cap; facing follows movement direction
  rect(x-7,y-23,14,13,'#d99a70');rect(x-9,y-20,3,6,'#c98565');rect(x+6,y-20,3,6,'#c98565');
- poly([[x-8,y-19],[x-8,y-26],[x-3,y-30],[x+4,y-29],[x+8,y-24],[x+7,y-18],[x+3,y-22],[x-1,y-20],[x-4,y-22]],isBoss?'#40352e':'#553b2d');
+ poly([[x-8,y-19],[x-8,y-26],[x-3,y-30],[x+4,y-29],[x+8,y-24],[x+7,y-18],[x+3,y-22],[x-1,y-20],[x-4,y-22]],isBoss?'#40352e':female?'#49352c':'#553b2d');
  if(!isBoss){rect(x-4,y-17,2,2,'#20242a');rect(x+3,y-17,2,2,'#20242a');rect(x-4,y-20,3,1,'#392c28');rect(x+2,y-20,3,1,'#392c28')}
  else {rect(x-3,y-17,2,2,'#201e1c');rect(x+3,y-17,2,2,'#201e1c')}
  if(isBoss&&o.alert){text('!',x,y-34,20,'#ff4545');ctx.strokeStyle='#fa453f99';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y-7,25,0,Math.PI*2);ctx.stroke()}
@@ -103,5 +105,14 @@ function step(dt){if(!started||won)return;elapsed+=dt;glitch=Math.max(0,glitch-d
  updateUI();draw()}
 function loop(t){if(!last)last=t;const dt=Math.min((t-last)/1000,.04);last=t;step(dt);if(!started)draw();requestAnimationFrame(loop)}
 window.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();if(e.key===' ')interact();if(e.key.toLowerCase()==='r'&&started)restartAll();keys.add(e.key)});window.addEventListener('keyup',e=>keys.delete(e.key));
-document.querySelector('#start').onclick=()=>{started=true;ui.intro.style.display='none';last=0;toast('目标：收文件、修打印机、早八打卡。')};draw();requestAnimationFrame(loop);
+document.querySelectorAll('.role-choice').forEach(btn=>btn.addEventListener('click',()=>{
+ selectedRole=btn.dataset.role;
+ document.querySelectorAll('.role-choice').forEach(item=>item.classList.toggle('selected',item===btn));
+ const start=document.querySelector('#start');start.disabled=false;start.textContent=`选择${selectedRole==='female'?'小林':'小周'}，开始值班`;
+}));
+document.querySelector('#start').onclick=()=>{
+ if(!selectedRole)return;
+ if(won){restartAll();ui.intro.querySelector('h2').textContent='又是周八。';ui.intro.querySelector('.card p').innerHTML='下午五点上班，早上八点下班。<br>收齐文件、修好打印机，再躲过主管去打卡。<br><b>注意：方向键是反的。</b>';}
+ started=true;won=false;ui.intro.style.display='none';last=0;toast(`员工${selectedRole==='female'?'小林':'小周'}开始值班！`)
+};draw();requestAnimationFrame(loop);
 })();
